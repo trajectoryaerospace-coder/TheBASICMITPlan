@@ -424,7 +424,7 @@
       box-shadow: 0 0 20px rgba(168, 85, 247, 0.3), inset 0 0 14px rgba(236, 72, 153, 0.16);
     }
 
-    /* Green Free-Day Streak Counter */
+    /* Green Free-Day Total Badge (only on the day right before a busy day) */
     .free-streak-wrap {
       flex: 1;
       display: flex;
@@ -435,18 +435,18 @@
 
     .free-streak-badge {
       font-family: 'JetBrains Mono', monospace;
-      font-size: clamp(1rem, 2vw, 1.35rem);
+      font-size: clamp(0.76rem, 1.35vw, 0.9rem);
       font-weight: 700;
       color: #22c55e;
       background: rgba(34, 197, 94, 0.12);
-      border: 1px solid rgba(34, 197, 94, 0.32);
+      border: 1px solid rgba(34, 197, 94, 0.36);
       border-radius: 10px;
-      min-width: 38px;
-      height: 36px;
-      padding: 0 8px;
+      padding: 5px 9px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      text-align: center;
+      line-height: 1.15;
       text-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
     }
 
@@ -839,10 +839,8 @@
       }
 
       .free-streak-badge {
-        font-size: 0.95rem;
-        min-width: 32px;
-        height: 30px;
-        padding: 0 6px;
+        font-size: 0.72rem;
+        padding: 4px 6px;
       }
 
       .event-pill {
@@ -1013,9 +1011,28 @@
         monthNav.innerHTML = '';
         calendarMain.innerHTML = '';
 
-        // Chronological free-day streak counter across all of 2027
-        let seenFirstBusyDay = false;
-        let freeStreak = 0;
+        // Precompute total consecutive free days for the single day immediately before each busy day
+        const freeDaysBeforeBusy = {};
+        let runningFreeCount = 0;
+        let prevFreeKey = null;
+
+        for (let m = 0; m < 12; m++) {
+          const daysInM = new Date(2027, m + 1, 0).getDate();
+          for (let d = 1; d <= daysInM; d++) {
+            const k = formatDateKey(2027, m, d);
+            const hasEvents = (eventsByDate[k] || []).length > 0;
+            if (hasEvents) {
+              if (runningFreeCount > 0 && prevFreeKey) {
+                freeDaysBeforeBusy[prevFreeKey] = runningFreeCount;
+              }
+              runningFreeCount = 0;
+              prevFreeKey = null;
+            } else {
+              runningFreeCount += 1;
+              prevFreeKey = k;
+            }
+          }
+        }
 
         for (let m = 0; m < 12; m++) {
           // Nav button
@@ -1097,11 +1114,7 @@
             const isBirthday = key === '2027-12-07';
 
             if (dayEvents.length) {
-              seenFirstBusyDay = true;
-              freeStreak = 0;
               dayEvents.forEach(ev => monthEvents.push({ day: d, ...ev }));
-            } else if (seenFirstBusyDay) {
-              freeStreak += 1;
             }
 
             const cell = document.createElement('div');
@@ -1137,14 +1150,15 @@
               cell.appendChild(pillContainer);
 
               cell.addEventListener('click', () => openModal(key, m, d, dayEvents));
-            } else if (seenFirstBusyDay && freeStreak > 0) {
-              // Green consecutive free-day counter after each busy day
+            } else if (freeDaysBeforeBusy[key]) {
+              // Show total consecutive free days ONLY on the day immediately before a busy day
+              const totalFree = freeDaysBeforeBusy[key];
               const streakWrap = document.createElement('div');
               streakWrap.className = 'free-streak-wrap';
               const streakBadge = document.createElement('span');
               streakBadge.className = 'free-streak-badge';
-              streakBadge.textContent = String(freeStreak);
-              streakBadge.title = `Free day #${freeStreak} since last busy day`;
+              streakBadge.textContent = totalFree === 1 ? '1 free day' : `${totalFree} free days`;
+              streakBadge.title = `${totalFree} consecutive free day${totalFree === 1 ? '' : 's'} before the next busy day`;
               streakWrap.appendChild(streakBadge);
               cell.appendChild(streakWrap);
             }
