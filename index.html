@@ -45,6 +45,8 @@
       --slate-dark-bg: rgba(100, 116, 139, 0.22);
       --royal-blue: #3b82f6;
       --royal-blue-bg: rgba(59, 130, 246, 0.18);
+      --birthday-purple: #a855f7;
+      --birthday-pink: #ec4899;
       --vip-pink: #ec4899;
       --vip-gold: #fbbf24;
 
@@ -416,6 +418,38 @@
       animation: vipGlow 2.4s ease-in-out infinite alternate;
     }
 
+    .day-cell.is-birthday {
+      background: linear-gradient(145deg, rgba(168, 85, 247, 0.26), rgba(236, 72, 153, 0.2));
+      border: 2px solid rgba(192, 132, 252, 0.78);
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.3), inset 0 0 14px rgba(236, 72, 153, 0.16);
+    }
+
+    /* Green Free-Day Streak Counter */
+    .free-streak-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0 2px;
+    }
+
+    .free-streak-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(1rem, 2vw, 1.35rem);
+      font-weight: 700;
+      color: #22c55e;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.32);
+      border-radius: 10px;
+      min-width: 38px;
+      height: 36px;
+      padding: 0 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
+    }
+
     @keyframes vipGlow {
       from {
         box-shadow: 0 0 16px rgba(236, 72, 153, 0.35), inset 0 0 12px rgba(251, 191, 36, 0.15);
@@ -546,6 +580,13 @@
       background: var(--royal-blue-bg);
       color: #bfdbfe;
       border-left-color: var(--royal-blue);
+    }
+
+    .cat-birthday {
+      background: linear-gradient(90deg, rgba(168, 85, 247, 0.4), rgba(236, 72, 153, 0.35));
+      color: #f5d0fe;
+      border-left-color: #c084fc;
+      font-weight: 700;
     }
 
     .cat-vip {
@@ -797,6 +838,13 @@
         font-size: 0.78rem;
       }
 
+      .free-streak-badge {
+        font-size: 0.95rem;
+        min-width: 32px;
+        height: 30px;
+        padding: 0 6px;
+      }
+
       .event-pill {
         display: block;
         font-size: 0.64rem;
@@ -926,7 +974,8 @@
         { date: '2027-11-01', title: 'MIT Application Early Action', tag: 'MIT Early Action', note: 'Official Early Action submission target for MIT.', category: 'dark-green' },
 
         // December 2027
-        { date: '2027-12-01', title: 'MIT Decisions – Dec 2027 / Mar 2028', tag: 'Decision Window', note: 'MIT Early Action decisions released in December 2027 (Regular Action decisions in March 2028).', category: 'blue' }
+        { date: '2027-12-01', title: 'MIT Decisions – Dec 2027 / Mar 2028', tag: 'Decision Window', note: 'MIT Early Action decisions released in December 2027 (Regular Action decisions in March 2028).', category: 'blue' },
+        { date: '2027-12-07', title: '🎂 My Birthday', tag: 'Birthday Celebration', note: 'Happy Birthday! December 7th, 2027.', category: 'birthday' }
       ];
 
       // Group events by date string
@@ -963,6 +1012,10 @@
         const today = getNowParts();
         monthNav.innerHTML = '';
         calendarMain.innerHTML = '';
+
+        // Chronological free-day streak counter across all of 2027
+        let seenFirstBusyDay = false;
+        let freeStreak = 0;
 
         for (let m = 0; m < 12; m++) {
           // Nav button
@@ -1041,9 +1094,14 @@
             const dayEvents = eventsByDate[key] || [];
             const isToday = key === today.key;
             const isVip = key === '2027-08-10';
+            const isBirthday = key === '2027-12-07';
 
             if (dayEvents.length) {
+              seenFirstBusyDay = true;
+              freeStreak = 0;
               dayEvents.forEach(ev => monthEvents.push({ day: d, ...ev }));
+            } else if (seenFirstBusyDay) {
+              freeStreak += 1;
             }
 
             const cell = document.createElement('div');
@@ -1051,6 +1109,7 @@
             if (dayEvents.length) cell.classList.add('has-events');
             if (isToday) cell.classList.add('is-today');
             if (isVip) cell.classList.add('is-vip');
+            if (isBirthday) cell.classList.add('is-birthday');
             cell.dataset.date = key;
 
             const numRow = document.createElement('div');
@@ -1058,6 +1117,8 @@
             numRow.innerHTML = `<span class="day-num">${d}</span>`;
             if (isVip) {
               numRow.innerHTML += `<span class="vip-star" aria-label="Important">✨</span>`;
+            } else if (isBirthday) {
+              numRow.innerHTML += `<span aria-label="Birthday">🎂</span>`;
             } else if (isToday) {
               numRow.innerHTML += `<span class="today-badge">Today</span>`;
             }
@@ -1076,6 +1137,16 @@
               cell.appendChild(pillContainer);
 
               cell.addEventListener('click', () => openModal(key, m, d, dayEvents));
+            } else if (seenFirstBusyDay && freeStreak > 0) {
+              // Green consecutive free-day counter after each busy day
+              const streakWrap = document.createElement('div');
+              streakWrap.className = 'free-streak-wrap';
+              const streakBadge = document.createElement('span');
+              streakBadge.className = 'free-streak-badge';
+              streakBadge.textContent = String(freeStreak);
+              streakBadge.title = `Free day #${freeStreak} since last busy day`;
+              streakWrap.appendChild(streakBadge);
+              cell.appendChild(streakWrap);
             }
 
             daysGrid.appendChild(cell);
